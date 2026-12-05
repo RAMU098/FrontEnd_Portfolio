@@ -6,19 +6,36 @@
   <title>Karanam Ramu — Java Full Stack Developer</title>
   <meta name="description" content="Portfolio of Karanam Ramu, a Java Full Stack Developer building web applications and AI projects.">
   <meta name="theme-color" content="#0B0F14">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="assets/favicon-192.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <script>document.documentElement.classList.add('js');</script>
+
+  <script>
+  (function () {
+    var d = document.documentElement, t = null;
+    try { t = localStorage.getItem('theme'); } catch (e) {}
+    if (t !== 'light') t = 'dark';
+    d.dataset.theme = t;
+    d.dataset.bsTheme = t;
+  })();
+</script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="style.css" rel="stylesheet">
+  <link href="features.css" rel="stylesheet">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to main content</a>
 
   <header class="site-nav">
     <nav class="container nav-inner" aria-label="Primary">
-      <a class="brand" href="#about">Karanam Ramu</a>
+      <!-- <a class="brand" href="#about">Karanam Ramu</a> -->
+       <a class="brand" href="#about"><span class="logo-mark" aria-hidden="true">KR</span><span>Karanam Ramu</span></a>
       <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navLinks" aria-label="Toggle menu">
         <span></span><span></span><span></span>
       </button>
@@ -85,6 +102,21 @@
     </section>
 
     <!-- Education -->
+<section id="education" class="section" aria-labelledby="edu-h">
+  <div class="container">
+    <h2 id="edu-h" class="section-title" data-reveal>Education</h2>
+    <ol class="timeline">
+      <li class="t-item" data-reveal>
+        <h3 class="h5">B.E. Computer Science and Engineering</h3>
+        <p class="mb-1">Sathyabama Institute of Science and Technology, Chennai</p>
+        <p class="mono muted small mb-2">2022 to 2026 · CGPA 8.33</p>
+        <p class="muted mb-0">Data Structures, OOP, DBMS and Software Engineering, with programming in Python, Java and SQL.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+    <!-- Education
     <section id="education" class="section" aria-labelledby="edu-h">
       <div class="container">
         <h2 id="edu-h" class="section-title" data-reveal>Education</h2>
@@ -107,7 +139,7 @@
           </li>
         </ol>
       </div>
-    </section>
+    </section> -->
 
     <!-- Projects -->
     <section id="projects" class="section" aria-labelledby="proj-h">
@@ -126,7 +158,11 @@
                 <dt>Technologies</dt>
                 <dd><ul class="tags"><li>Full-stack web</li><li>SQL</li><li>AI-assisted features</li></ul></dd>
               </dl>
+              <div class="d-flex flex-wrap gap-3">
+              <a class="btn-ram btn-solid" href="https://class2career-ai-placement-portal-production.up.railway.app" target="_blank" rel="noopener">Live demo ↗</a>
               <a class="btn-ram btn-ghost" href="https://github.com/RAMU098/Class2Career-AI-Placement-Portal" target="_blank" rel="noopener">View on GitHub ↗</a>
+              </div>
+              <!-- <a class="btn-ram btn-ghost" href="https://github.com/RAMU098/Class2Career-AI-Placement-Portal" target="_blank" rel="noopener">View on GitHub ↗</a> -->
             </article>
           </div>
           <div class="col-lg-6" data-reveal style="--i:1">
@@ -141,7 +177,11 @@
                 <dt>Technologies</dt>
                 <dd><ul class="tags"><li>Python</li><li>NLP</li><li>Speech recognition</li><li>AI/ML</li></ul></dd>
               </dl>
+              <div class="d-flex flex-wrap gap-3">
+              <a class="btn-ram btn-solid" href="https://voice-controlled-excel-assistant-using-fzkd.onrender.com/" target="_blank" rel="noopener">Live demo ↗</a>
               <a class="btn-ram btn-ghost" href="https://github.com/RAMU098/Voice-controlled-excel-assistant-using-AI" target="_blank" rel="noopener">View on GitHub ↗</a>
+              </div>
+              <!-- <a class="btn-ram btn-ghost" href="https://github.com/RAMU098/Voice-controlled-excel-assistant-using-AI" target="_blank" rel="noopener">View on GitHub ↗</a> -->
             </article>
           </div>
           <div class="col-md-6 col-lg-4" data-reveal>
@@ -239,5 +279,6 @@
   </footer>
 
   <script src="script.js" defer></script>
+  <script src="features.js" defer></script>
 </body>
 </html>
