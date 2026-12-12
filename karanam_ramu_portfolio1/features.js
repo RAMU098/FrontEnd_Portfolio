@@ -195,10 +195,79 @@ document.body.appendChild(hBtn);
   // ---------- Glass shot on in-page links ----------
   const toPoints = arr => arr.map(p => p[0].toFixed(0) + ',' + p[1].toFixed(0)).join(' ');
 
-//   const glassCracks = (x, y) => {
-    const glassCracks = (x, y, hard = false) => {
+   const GLASS_SOUND = false;
+  let audioCtx = null;
+  const glassSound = () => {
+    if (!GLASS_SOUND) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = audioCtx || new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const ctx = audioCtx, t0 = ctx.currentTime + 0.01, sr = ctx.sampleRate;
+
+      const master = ctx.createGain();
+      master.gain.value = 0.9;
+      master.connect(ctx.destination);
+
+      // noise buffer with a decay curve
+      const noise = (secs, power) => {
+        const buf = ctx.createBuffer(1, Math.floor(sr * secs), sr), d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, power);
+        return buf;
+      };
+      const burst = (buf, type, freq, q, vol, when) => {
+        const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+        s.buffer = buf; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
+        s.connect(f); f.connect(g); g.connect(master); s.start(when);
+      };
+
+      // 1. The hit: a very short, hard click
+      burst(noise(0.05, 2), 'highpass', 3500, 0.7, 0.9, t0);
+      // 2. The shatter: bright noise with a falling edge, in two layers
+      burst(noise(0.55, 3), 'highpass', 2200, 0.8, 0.55, t0 + 0.01);
+      burst(noise(0.4, 2.5), 'bandpass', 5200, 1.2, 0.45, t0 + 0.02);
+      // 3. A low thump under the hit for weight
+      const th = ctx.createOscillator(), tg = ctx.createGain();
+      th.type = 'sine';
+      th.frequency.setValueAtTime(180, t0);
+      th.frequency.exponentialRampToValueAtTime(60, t0 + 0.12);
+      tg.gain.setValueAtTime(0.5, t0);
+      tg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.15);
+      th.connect(tg); tg.connect(master); th.start(t0); th.stop(t0 + 0.16);
+
+      // 4. Pieces falling and landing: many small glassy pings, more at the start
+      for (let i = 0; i < 26; i++) {
+        const t = t0 + 0.4 + Math.pow(Math.random(), 1.6) * 0.9;
+        const o = ctx.createOscillator(), og = ctx.createGain();
+        o.type = Math.random() < 0.5 ? 'sine' : 'triangle';
+        o.frequency.value = 2800 + Math.random() * 5200;
+        const v = 0.04 + Math.random() * 0.1;
+        og.gain.setValueAtTime(0.0001, t);
+        og.gain.exponentialRampToValueAtTime(v, t + 0.004);
+        og.gain.exponentialRampToValueAtTime(0.0001, t + 0.05 + Math.random() * 0.12);
+        o.connect(og); og.connect(master); o.start(t); o.stop(t + 0.2);
+      }
+    } catch (e) { /* sound is optional */ }
+  };
+
+
+  const glassCracks = (x, y, hard = false) => {
+    glassSound();
+    const TAU = Math.PI * 2;
+    const small = matchMedia('(max-width: 767.98px)').matches;
+    const n = (small ? 11 : 15) + (hard ? 2 : 0);          // radial cracks
+    const B = 5;                                            // rings that become shards
+    const K = B + 2;                                        // rings that carry cracks
+    const R = Math.hypot(innerWidth, innerHeight) * 0.65;
+    const r0 = rnd(14, 20) * (hard ? 1.25 : 1);
+    const g = Math.pow(R / r0, 1 / (K - 1));                // small pieces at the hit, bigger outward
+    const rad = k => r0 * Math.pow(g, k - 1);
+    const f = p => p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+    const px = v => v.toFixed(0) + 'px';
+
     const layer = document.createElement('div');
-    layer.className = 'glass-layer';
+    layer.className = 'glass-layer gx';
     layer.setAttribute('aria-hidden', 'true');
     const flash = document.createElement('div');
     flash.className = 'crack-flash';
@@ -207,70 +276,133 @@ document.body.appendChild(hBtn);
     const svg = document.createElementNS(NS, 'svg');
     layer.append(flash, svg);
 
-    const n = 12, K = 5, R = Math.hypot(innerWidth, innerHeight) * 0.6;
-    const P = [];
+    // Glass tint gradients (three directions so the pieces do not all look the same)
+    const uid = 'gx' + Math.floor(Math.random() * 1e6);
+    const defs = svgEl('defs', {}, svg);
+    const grads = [[0, 0, 1, 1], [1, 0, 0, 1], [0, 0.3, 1, 0.7]].map((v, gi) => {
+      const lg = svgEl('linearGradient', { id: uid + gi, x1: v[0], y1: v[1], x2: v[2], y2: v[3] }, defs);
+      [[0, 'gx-s1'], [0.5, 'gx-s2'], [1, 'gx-s3']].forEach(s => svgEl('stop', { offset: s[0], class: s[1] }, lg));
+      return 'url(#' + uid + gi + ')';
+    });
+
+    // Crack geometry: uneven angles, rings growing outward, jagged midpoints
+    const C = [x, y];
+    const gaps = Array.from({ length: n }, () => rnd(0.55, 1.45));
+    const gsum = gaps.reduce((a, b) => a + b, 0);
+    let acc = rnd(0, TAU);
+    const ANG = gaps.map(gp => { const a = acc; acc += (gp / gsum) * TAU; return a; });
+    const P = [], J = [];
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + rnd(-0.12, 0.12);
-      const row = [[x, y]];
+      const row = [C], jr = [];
       for (let k = 1; k <= K; k++) {
-        const r = R * Math.pow(k / K, 1.4) * rnd(0.85, 1.1);
-        const aa = a + rnd(-0.06, 0.06);
-        row.push([x + Math.cos(aa) * r, y + Math.sin(aa) * r]);
+        const r = rad(k) * rnd(0.9, 1.1), a = ANG[i] + rnd(-0.04, 0.04);
+        const p = [x + Math.cos(a) * r, y + Math.sin(a) * r], q = row[k - 1];
+        const len = Math.hypot(p[0] - q[0], p[1] - q[1]), off = rnd(-1, 1) * Math.min(7, len * 0.08);
+        jr.push([(p[0] + q[0]) / 2 + Math.cos(ANG[i] + Math.PI / 2) * off,
+                 (p[1] + q[1]) / 2 + Math.sin(ANG[i] + Math.PI / 2) * off]);
+        row.push(p);
       }
-      P.push(row);
+      P.push(row); J.push(jr);
     }
-    // for (let k = 0; k < 2; k++) {                   // falling pieces
-    //   for (let i = 0; i < n; i++) {
-    //     const j = (i + 1) % n;
-    //     const poly = k === 0
-    //       ? [P[i][0], P[i][1], P[j][1]]
-    //       : [P[i][1], P[i][2], P[j][2], P[j][1]];
-    //     const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length;
-    //     const cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
-    //     const ang = Math.atan2(cy - y, cx - x);
-    //     const s = svgEl('polygon', { class: 'shard', points: toPoints(poly) }, svg);
-    //     s.style.setProperty('--dx', (Math.cos(ang) * rnd(30, 120)).toFixed(0) + 'px');
-    //     s.style.setProperty('--dy', (Math.sin(ang) * rnd(30, 120) + rnd(160, 320)).toFixed(0) + 'px');
-    //     s.style.setProperty('--r', rnd(-60, 60).toFixed(0) + 'deg');
-    //     s.style.animationDelay = (0.35 + rnd(0, 0.25)).toFixed(2) + 's';
-    //   }
-    // }
-        const layers = hard ? 3 : 2;                    // hard = more pieces fall
-    for (let k = 0; k < layers; k++) {
+    const M = P.map((row, i) => {
+      const j = (i + 1) % n;
+      return row.map((p, k) => {
+        if (k === 0) return C;
+        const q = P[j][k], ch = Math.hypot(p[0] - q[0], p[1] - q[1]), o = Math.min(8, ch * 0.07);
+        return [(p[0] + q[0]) / 2 + rnd(-o, o), (p[1] + q[1]) / 2 + rnd(-o, o)];
+      });
+    });
+
+    // 1. Shards: each piece draws its own cracks, shifts a little, then (inner ones) falls
+    const maxD = rad(B);
+    for (let k = 0; k < B; k++) {
       for (let i = 0; i < n; i++) {
         const j = (i + 1) % n;
-        const poly = k === 0
-          ? [P[i][0], P[i][1], P[j][1]]
-          : [P[i][k], P[i][k + 1], P[j][k + 1], P[j][k]];
+        const poly = [P[i][k], M[i][k], P[j][k], J[j][k], P[j][k + 1], M[i][k + 1], P[i][k + 1], J[i][k]];
         const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length;
         const cy = poly.reduce((s, p) => s + p[1], 0) / poly.length;
-        const ang = Math.atan2(cy - y, cx - x);
-        const s = svgEl('polygon', { class: 'shard', points: toPoints(poly) }, svg);
-        s.style.setProperty('--dx', (Math.cos(ang) * rnd(30, 120)).toFixed(0) + 'px');
-        s.style.setProperty('--dy', (Math.sin(ang) * rnd(30, 120) + rnd(160, 320)).toFixed(0) + 'px');
-        s.style.setProperty('--r', rnd(-60, 60).toFixed(0) + 'deg');
-        s.style.animationDelay = (0.35 + rnd(0, 0.25)).toFixed(2) + 's';
+        const dist = Math.hypot(cx - x, cy - y), dir = Math.atan2(cy - y, cx - x);
+        const falls = k <= (hard ? 3 : 2) || Math.random() < 0.3;
+        const s = svgEl('polygon', { class: 'gx-shard' + (falls ? ' fall' : ''), points: poly.map(f).join(' '), pathLength: '1' }, svg);
+        s.style.fill = grads[Math.floor(Math.random() * 3)];
+        s.style.setProperty('--sw', Math.max(0.9, 2.4 - k * 0.35).toFixed(2));
+        s.style.setProperty('--cd', (0.02 + Math.min(1, dist / maxD) * 0.16).toFixed(2) + 's');   // crack wave
+        s.style.setProperty('--jx', (Math.cos(dir) * rnd(0.5, 2.2)).toFixed(1) + 'px');           // small shift
+        s.style.setProperty('--jy', (Math.sin(dir) * rnd(0.5, 2.2)).toFixed(1) + 'px');
+        s.style.setProperty('--jr', rnd(-2, 2).toFixed(1) + 'deg');
+        if (falls) {
+          s.style.setProperty('--dx', px(Math.cos(dir) * rnd(10, 70) + rnd(-15, 15)));
+          s.style.setProperty('--dy', px(Math.sin(dir) * rnd(10, 50) + rnd(240, 440) * (small ? 0.8 : 1)));
+          s.style.setProperty('--r', rnd(-70, 70).toFixed(0) + 'deg');
+          s.style.setProperty('--sy', rnd(0.35, 0.85).toFixed(2));
+          s.style.setProperty('--fd', (0.42 + k * 0.05 + rnd(0, 0.12)).toFixed(2) + 's');       // centre falls first
+          s.style.setProperty('--fdur', rnd(0.6, 0.72).toFixed(2) + 's');
+        }
       }
     }
-    for (let k = 1; k <= 3; k++) {                  // rings
-      for (let i = 0; i < n; i++) {
-        if (Math.random() > 0.85) continue;
-        const j = (i + 1) % n;
-        const p = svgEl('path', {
-          class: 'ring', pathLength: '1',
-          d: `M${P[i][k][0].toFixed(0)} ${P[i][k][1].toFixed(0)}L${P[j][k][0].toFixed(0)} ${P[j][k][1].toFixed(0)}`
-        }, svg);
-        p.style.animationDelay = (0.1 + k * 0.05).toFixed(2) + 's';
+
+    // 2. Cracks that stay: they continue past the falling pieces and branch out
+    const stay = svgEl('g', { class: 'gx-cracks' }, svg);
+    const line = (d, w, delay) => {
+      const p = svgEl('path', { class: 'gx-crack', d, pathLength: '1' }, stay);
+      p.style.strokeWidth = w.toFixed(2);
+      p.style.animationDelay = delay.toFixed(2) + 's';
+    };
+    for (let i = 0; i < n; i++) {
+      const maxK = B + 1 + Math.floor(rnd(0, K - B));
+      for (let k = B + 1; k <= maxK; k++) {
+        const w = Math.max(0.6, 1.5 - (k - B - 1) * 0.45);
+        line('M' + f(P[i][k - 1]) + 'L' + f(J[i][k - 1]) + 'L' + f(P[i][k]), w, 0.12 + (k - B) * 0.05);
+      }
+      for (let k = B; k <= maxK; k++) {                     // side cracks
+        if (Math.random() > 0.4) continue;
+        let a = ANG[i] + (Math.random() < 0.5 ? -1 : 1) * rnd(0.4, 0.9);
+        let bx = P[i][k][0], by = P[i][k][1], d = 'M' + bx.toFixed(1) + ' ' + by.toFixed(1);
+        for (let s = 0; s < 3; s++) {
+          const st = rnd(14, 40); a += rnd(-0.3, 0.3);
+          bx += Math.cos(a) * st; by += Math.sin(a) * st;
+          d += 'L' + bx.toFixed(1) + ' ' + by.toFixed(1);
+        }
+        line(d, 0.7, 0.18 + (k - B) * 0.05);
       }
     }
-    P.forEach(row => svgEl('path', {                // spokes
-      class: 'spoke', pathLength: '1',
-      d: 'M' + row.map(p => p[0].toFixed(0) + ' ' + p[1].toFixed(0)).join('L')
-    }, svg));
+    for (let i = 0; i < n; i++) {                           // partial outer ring
+      if (Math.random() > 0.5) continue;
+      const j = (i + 1) % n;
+      line('M' + f(P[i][B + 1]) + 'L' + f(M[i][B + 1]) + 'L' + f(P[j][B + 1]), 0.8, 0.2);
+    }
+
+    // 3. The hit: bright crushed spot, powder and small chips
+    const spikes = 10, star = [];
+    for (let s = 0; s < spikes * 2; s++) {
+      const a = (s / (spikes * 2)) * TAU + rnd(-0.1, 0.1), r = s % 2 ? rnd(3, 7) : rnd(9, 22);
+      star.push([x + Math.cos(a) * r, y + Math.sin(a) * r]);
+    }
+    svgEl('polygon', { class: 'gx-hit', points: star.map(f).join(' ') }, svg);
+    const fly = (el, dx, dy, rot) => {
+      el.style.setProperty('--dx', px(dx));
+      el.style.setProperty('--dy', px(dy));
+      if (rot !== undefined) el.style.setProperty('--r', rot.toFixed(0) + 'deg');
+    };
+    for (let s = 0; s < (small ? 10 : 18); s++) {
+      const a = rnd(0, TAU), v = rnd(30, 150);
+      fly(svgEl('circle', { class: 'gx-dust', cx: x, cy: y, r: rnd(0.8, 2).toFixed(1) }, svg),
+          Math.cos(a) * v, Math.sin(a) * v + rnd(10, 60));
+    }
+    for (let s = 0; s < (small ? 5 : 8); s++) {
+      const a = rnd(0, TAU), v = rnd(60, 190), z = rnd(3, 7);
+      const t = svgEl('polygon', {
+        class: 'gx-chip',
+        points: f([x, y]) + ' ' + f([x + z, y + rnd(-2, 2)]) + ' ' + f([x + rnd(0, z), y + z])
+      }, svg);
+      fly(t, Math.cos(a) * v, Math.sin(a) * v + rnd(60, 220), rnd(-360, 360));
+    }
 
     document.body.appendChild(layer);
     return layer;
   };
+
+
 
   const glassShot = (x, y, target, id) => {
     busy = true;
@@ -524,9 +656,7 @@ document.body.appendChild(hBtn);
   start();
 })();
 
-/* ======================================================================
-   Paste at the very END of features.js (after the last  })();  )
-   ====================================================================== */
+
 (() => {
   'use strict';
   const root = document.documentElement;
