@@ -213,3 +213,157 @@ body.modal-open{overflow:hidden}
 .cert-card-title{font:600 1.1rem var(--font-head)}
 .cert-card-sub{color:var(--muted);font-size:.9rem}
 .cert-card-go{margin-top:.5rem;color:var(--accent);font:500 .9rem var(--font-body)}
+
+
+
+/* ---------- 1. Stop any sideways overflow (this is what pushed the bar off-screen) ---------- */
+html,body{max-width:100%;overflow-x:hidden}
+@supports (overflow:clip){html,body{overflow-x:clip}}
+
+/* The glow used inset:-10%, which can widen the page on phones */
+body::after{inset:0}
+
+/* ---------- 2. Navbar pinned to the top edge, full width ---------- */
+.site-nav{position:fixed;top:0;left:0;right:0;width:100%;transform:none}
+.nav-inner{gap:.5rem;flex-wrap:nowrap}
+.brand{min-width:0;white-space:nowrap}
+
+@media (max-width:575.98px){
+  .logo-mark{width:30px;height:30px;font-size:.78rem}
+  .brand{font-size:.95rem;gap:.5rem}
+  .theme-pill{margin-right:.35rem}
+  .theme-pill button{padding:.3rem .6rem;font-size:.78rem}
+  .nav-toggle{width:38px;height:38px;flex:none}
+}
+/* Very small phones: show only the sun and moon icons */
+@media (max-width:380px){
+  .theme-pill button{font-size:0;padding:.3rem .6rem}
+  .theme-pill button span{font-size:1rem}
+}
+
+/* ---------- 3. Small, even gap under the navbar after clicking a link ---------- */
+:root{--sec-pad:3rem}
+@media (max-width:767.98px){:root{--sec-pad:2.5rem}}
+
+.section{padding:var(--sec-pad) 0}
+@media (max-width:767.98px){.section{padding:var(--sec-pad) 0}}
+
+/* Lands the section title about 16px under the navbar */
+html{scroll-padding-top:calc(var(--nav-h) + 16px - var(--sec-pad))}
+
+/* Hero: land at the very top, with a smaller top padding */
+#about{scroll-margin-top:calc(-1 * (var(--nav-h) + 16px - var(--sec-pad)))}
+.hero{padding-top:calc(var(--nav-h) + 1.5rem);padding-bottom:3rem}
+
+
+.glass-layer.gb{
+  overflow:hidden;
+  background:radial-gradient(circle at var(--gx) var(--gy),rgba(255,255,255,.2),rgba(255,255,255,.04) 38%,transparent 60%);
+  -webkit-backdrop-filter:blur(1.2px) saturate(1.15);backdrop-filter:blur(1.2px) saturate(1.15);
+  animation:gbLife 1.5s linear forwards;
+}
+@keyframes gbLife{0%{opacity:0}4%{opacity:1}72%{opacity:1}100%{opacity:0}}
+
+/* Light glint that sweeps across the cracked pane */
+.glass-layer.gb::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,transparent 36%,rgba(255,255,255,.3) 48%,transparent 60%);
+  transform:translateX(-100%);animation:gbGlint .75s .22s ease-out forwards;
+}
+@keyframes gbGlint{to{transform:translateX(100%)}}
+
+/* Cracks: they grow outward, thick near the hit and thin at the ends */
+.gb-crack,.gb-ring{
+  fill:none;stroke:var(--text);stroke-linecap:round;stroke-linejoin:round;
+  stroke-dasharray:1;stroke-dashoffset:1;
+  animation:gbDraw .24s ease-out forwards;
+  filter:drop-shadow(0 0 1.5px rgba(var(--accent-rgb),.65));
+}
+.gb-ring{stroke-opacity:.65}
+@keyframes gbDraw{to{stroke-dashoffset:0}}
+
+/* Shards: tinted glass pieces that tumble down with gravity */
+.gb-shard{
+  fill:rgba(180,210,255,.1);stroke:rgba(255,255,255,.4);stroke-width:1;stroke-linejoin:round;
+  transform-box:fill-box;transform-origin:center;
+  animation:gbFall .72s cubic-bezier(.55,0,1,.5) both;
+}
+[data-theme="light"] .gb-shard{fill:rgba(90,120,160,.14);stroke:rgba(20,24,31,.35)}
+@keyframes gbFall{
+  0%{transform:none;opacity:1}
+  100%{transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(1,var(--sy));opacity:0}
+}
+
+/* Impact point and flying chips */
+.gb-hit{fill:var(--text);opacity:.9}
+.gb-chip{fill:var(--text);transform-box:fill-box;animation:gbChip .55s ease-out forwards}
+@keyframes gbChip{to{transform:translate(var(--dx),var(--dy));opacity:0}}
+
+
+
+
+:root{--gb-tint:210,230,255}
+[data-theme="light"]{--gb-tint:55,85,125}
+
+/* The layer itself is clear glass: no overall tint, so fallen pieces leave a real hole */
+.glass-layer.gx{
+  background:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+  animation:gxLife 1.5s linear forwards;
+}
+@keyframes gxLife{0%{opacity:0}3%{opacity:1}72%{opacity:1}100%{opacity:0}}
+
+/* Glass tint gradient stops */
+.gx-s1,.gx-s2,.gx-s3{stop-color:rgb(var(--gb-tint))}
+.gx-s1{stop-opacity:.28}
+.gx-s2{stop-opacity:.05}
+.gx-s3{stop-opacity:.2}
+
+/* Shards */
+.gx-shard{
+  stroke:rgba(255,255,255,.85);stroke-width:var(--sw,1.2);stroke-linejoin:round;
+  stroke-dasharray:1;stroke-dashoffset:1;
+  transform-box:fill-box;transform-origin:center;
+  animation:
+    gxDraw .18s ease-out var(--cd,0s) both,
+    gxTint .12s linear var(--cd,0s) both,
+    gxJolt .2s ease-out calc(var(--cd,0s) + .1s) both;
+}
+[data-theme="light"] .gx-shard{stroke:rgba(15,20,28,.8)}
+.gx-shard.fall{
+  animation:
+    gxDraw .18s ease-out var(--cd,0s) both,
+    gxTint .12s linear var(--cd,0s) both,
+    gxJolt .2s ease-out calc(var(--cd,0s) + .1s) both,
+    gxFall var(--fdur,.7s) linear var(--fd,.5s) both;
+}
+@keyframes gxDraw{to{stroke-dashoffset:0}}
+@keyframes gxTint{from{fill-opacity:0}to{fill-opacity:1}}
+@keyframes gxJolt{from{translate:0 0;rotate:0deg}to{translate:var(--jx,0) var(--jy,0);rotate:var(--jr,0deg)}}
+
+/* Gravity: sideways drift stays steady, falling speeds up (distance grows with time squared) */
+@keyframes gxFall{
+  0%{transform:none;opacity:1}
+  20%{transform:translate(calc(var(--dx)*.2),calc(var(--dy)*.04)) rotate(calc(var(--r)*.2)) scale(1,calc(1 - (1 - var(--sy))*.2))}
+  40%{transform:translate(calc(var(--dx)*.4),calc(var(--dy)*.16)) rotate(calc(var(--r)*.4)) scale(1,calc(1 - (1 - var(--sy))*.4))}
+  60%{transform:translate(calc(var(--dx)*.6),calc(var(--dy)*.36)) rotate(calc(var(--r)*.6)) scale(1,calc(1 - (1 - var(--sy))*.6));opacity:1}
+  80%{transform:translate(calc(var(--dx)*.8),calc(var(--dy)*.64)) rotate(calc(var(--r)*.8)) scale(1,calc(1 - (1 - var(--sy))*.8));opacity:.7}
+  100%{transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(1,var(--sy));opacity:0}
+}
+
+/* Cracks that stay in the pane */
+.gx-cracks{filter:drop-shadow(0 0 1.2px rgba(var(--accent-rgb),.55))}
+.gx-crack{
+  fill:none;stroke:var(--text);stroke-linecap:round;stroke-linejoin:round;
+  stroke-dasharray:1;stroke-dashoffset:1;animation:gxDraw .2s ease-out forwards;
+}
+
+/* The hit, powder and chips */
+.gx-hit{fill:var(--text);opacity:.92;transform-box:fill-box;transform-origin:center;animation:gxHit .5s ease-out forwards}
+@keyframes gxHit{0%{transform:scale(.4);opacity:1}30%{transform:scale(1)}100%{transform:scale(1);opacity:.55}}
+.gx-dust{fill:var(--text);transform-box:fill-box;animation:gxDust .6s cubic-bezier(.2,.7,.4,1) forwards}
+@keyframes gxDust{to{transform:translate(var(--dx),var(--dy));opacity:0}}
+.gx-chip{fill:rgba(var(--gb-tint),.55);stroke:var(--text);stroke-width:.8;transform-box:fill-box;transform-origin:center;
+  animation:gxChip .85s cubic-bezier(.3,.6,.5,1) forwards}
+@keyframes gxChip{to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
+
+@media (prefers-reduced-motion:reduce){.glass-layer.gx{display:none}}
